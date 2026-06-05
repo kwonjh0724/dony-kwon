@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>4통장 재무 점검</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="주요 메뉴">
+        <div class="brand">
+          <div class="brand-mark">4</div>
+          <div>
+            <h1>4통장 재무 점검</h1>
+            <p>가정 현금흐름 운영판</p>
+          </div>
+        </div>
+
+        <nav class="nav-tabs" aria-label="앱 화면">
+          <button class="nav-tab active" data-view="dashboard" type="button">대시보드</button>
+          <button class="nav-tab" data-view="accounts" type="button">통장 관리</button>
+          <button class="nav-tab" data-view="cashflow" type="button">수입과 지출</button>
+          <button class="nav-tab" data-view="transactions" type="button">거래 분석</button>
+          <button class="nav-tab" data-view="assets" type="button">자산과 부채</button>
+          <button class="nav-tab" data-view="annual" type="button">연간지출</button>
+          <button class="nav-tab" data-view="timeline" type="button">시계열</button>
+          <button class="nav-tab" data-view="closing" type="button">월말 결산</button>
+          <button class="nav-tab" data-view="rules" type="button">분류 규칙</button>
+          <button class="nav-tab" data-view="budget" type="button">예산 관리</button>
+          <button class="nav-tab" data-view="monthlyReport" type="button">월간 리포트</button>
+          <button class="nav-tab" data-view="review" type="button">점검 리포트</button>
+          <button class="nav-tab" data-view="opsChat" type="button">운영 채팅</button>
+        </nav>
+
+        <div class="sidebar-panel">
+          <span class="label">기준 월</span>
+          <input id="reviewMonth" type="month" />
+          <button id="saveSnapshot" class="secondary-action" type="button">현재 월 스냅샷 저장</button>
+          <button id="resetDemo" class="secondary-action" type="button">데모 데이터 복원</button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">이번 달 운영 상태</p>
+            <h2 id="viewTitle">대시보드</h2>
+          </div>
+          <div class="topbar-actions">
+            <button id="downloadJson" type="button">JSON 백업</button>
+            <button id="downloadExcel" type="button">Excel 다운로드</button>
+            <button id="downloadCsv" type="button">CSV 보조</button>
+            <button id="openReactApp" type="button">React ??</button>
+            <label class="import-button">
+              일괄 업로드
+              <input id="uploadData" type="file" accept="application/json,.json,.xls,.xml,.csv,text/csv" />
+            </label>
+          </div>
+        </header>
+
+        <section class="slicer-panel" aria-label="대시보드 필터">
+          <div class="slicer-group">
+            <label for="ownerFilter">소유자</label>
+            <select id="ownerFilter" data-filter="owner">
+              <option value="all">전체</option>
+              <option value="공동">공동</option>
+              <option value="남편">남편</option>
+              <option value="아내">아내</option>
+              <option value="자녀">자녀</option>
+            </select>
+          </div>
+          <div class="slicer-group">
+            <label for="expenseFilter">지출 카테고리</label>
+            <select id="expenseFilter" data-filter="expenseType">
+              <option value="all">전체</option>
+              <option value="공적지출">공적지출</option>
+              <option value="고정지출">고정지출</option>
+              <option value="변동지출">변동지출</option>
+              <option value="저축">저축</option>
+              <option value="부채상환">부채상환</option>
+            </select>
+          </div>
+          <div class="slicer-group">
+            <label for="assetFilter">자산 카테고리</label>
+            <select id="assetFilter" data-filter="assetType">
+              <option value="all">전체</option>
+              <option value="예비자금">예비자금</option>
+              <option value="투자자금">투자자금</option>
+              <option value="연금/청약">연금/청약</option>
+              <option value="부동산">부동산</option>
+              <option value="기타자산">기타자산</option>
+            </select>
+          </div>
+          <div class="slicer-group">
+            <label for="roleFilter">통장 역할</label>
+            <select id="roleFilter" data-filter="accountRole">
+              <option value="all">전체</option>
+              <option value="급여통장">급여통장</option>
+              <option value="생활비통장">생활비통장</option>
+              <option value="연간지출통장">연간지출통장</option>
+              <option value="투자통장">투자통장</option>
+              <option value="예비자금">예비자금</option>
+              <option value="교육자금">교육자금</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+          <div class="slicer-group">
+            <label for="periodFilter">시계열 기간</label>
+            <select id="periodFilter" data-filter="period">
+              <option value="all">전체</option>
+              <option value="3">최근 3개월</option>
+              <option value="6">최근 6개월</option>
+              <option value="12">최근 12개월</option>
+            </select>
+          </div>
+          <button id="resetFilters" class="secondary-action" type="button">필터 초기화</button>
+          <div id="activeFilters" class="active-filters"></div>
+        </section>
+
+        <section id="dashboard" class="view active">
+          <div class="dashboard-hero">
+            <div>
+              <p class="eyebrow">운영 판단</p>
+              <h3 id="dashboardHeroTitle">이번 달 재무 상태를 계산 중입니다.</h3>
+              <p id="dashboardHeroCopy"></p>
+            </div>
+            <div id="dashboardSignals" class="signal-grid"></div>
+          </div>
+
+          <div class="metric-grid" id="metricGrid"></div>
+
+          <div class="dashboard-grid">
+            <section class="panel span-3">
+              <div class="panel-header">
+                <h3>월 현금흐름 총량</h3>
+                <span id="cashflowStatus" class="status-pill"></span>
+              </div>
+              <div id="cashflowChart" class="flow-chart"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h3>자산 구성 비율</h3>
+              </div>
+              <div id="assetDonut" class="donut-wrap"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h3>지출 구성 비율</h3>
+              </div>
+              <div id="expenseDonut" class="donut-wrap"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h3>통장별 잔액 순위</h3>
+              </div>
+              <div id="accountRoleChart" class="stack-list"></div>
+            </section>
+
+            <section class="panel span-2">
+              <div class="panel-header">
+                <h3>수익/지출 변동 추이</h3>
+              </div>
+              <div id="trendLine" class="line-chart"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-header">
+                <h3>이번 달 권장 액션</h3>
+              </div>
+              <ul id="actionList" class="action-list"></ul>
+            </section>
+
+            <section class="panel span-3">
+              <div class="panel-header">
+                <h3>4통장 흐름</h3>
+              </div>
+              <div id="bucketFlow" class="bucket-flow"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="accounts" class="view">
+          <div class="section-toolbar">
+            <h3>목적별 통장</h3>
+            <button data-add="accounts" type="button">통장 추가</button>
+          </div>
+          <div id="accountsTable" class="table-wrap"></div>
+        </section>
+
+        <section id="cashflow" class="view">
+          <div class="split-layout">
+            <section class="panel">
+              <div class="section-toolbar">
+                <h3>수입</h3>
+                <button data-add="income" type="button">수입 추가</button>
+              </div>
+              <div id="incomeTable" class="table-wrap compact"></div>
+            </section>
+            <section class="panel">
+              <div class="section-toolbar">
+                <h3>반복 저축과 지출</h3>
+                <button data-add="expenses" type="button">항목 추가</button>
+              </div>
+              <div id="expenseTable" class="table-wrap compact"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="transactions" class="view"></section>
+
+        <section id="assets" class="view">
+          <div class="split-layout">
+            <section class="panel">
+              <div class="section-toolbar">
+                <h3>자산</h3>
+                <button data-add="assets" type="button">자산 추가</button>
+              </div>
+              <div id="assetTable" class="table-wrap compact"></div>
+            </section>
+            <section class="panel">
+              <div class="section-toolbar">
+                <h3>부채</h3>
+                <button data-add="liabilities" type="button">부채 추가</button>
+              </div>
+              <div id="liabilityTable" class="table-wrap compact"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="annual" class="view">
+          <div class="section-toolbar">
+            <h3>연간/비정기 지출의 월 환산</h3>
+            <button data-add="annual" type="button">연간지출 추가</button>
+          </div>
+          <div id="annualTable" class="table-wrap"></div>
+        </section>
+
+        <section id="timeline" class="view">
+          <div class="section-toolbar">
+            <h3>월별 수익/지출/순자산 기록</h3>
+            <button data-add="monthlyHistory" type="button">월 기록 추가</button>
+          </div>
+          <div class="panel timeline-panel">
+            <div id="timelineLine" class="line-chart"></div>
+          </div>
+          <div id="historyTable" class="table-wrap"></div>
+        </section>
+
+        <section id="closing" class="view">
+          <div class="section-toolbar">
+            <h3>월말 결산 마법사</h3>
+            <button id="runClosingSnapshot" type="button">스냅샷 저장</button>
+          </div>
+          <div class="closing-grid">
+            <section class="panel">
+              <h3>결산 순서</h3>
+              <div id="closingSteps" class="wizard-steps"></div>
+            </section>
+            <section class="panel">
+              <h3>이번 달 결산 요약</h3>
+              <div id="closingSummary" class="summary-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="rules" class="view">
+          <div class="section-toolbar">
+            <h3>분류 규칙 사전</h3>
+            <button data-add="categoryRules" type="button">규칙 추가</button>
+          </div>
+          <div class="panel rule-guide">
+            <strong>사용 방식</strong>
+            <p>거래내역을 Codex에게 맡길 때 이 규칙을 함께 전달하면 반복 분류가 안정됩니다. 예: `온라인몰 → 변동지출`, `보험료 → 고정지출`.</p>
+          </div>
+          <div id="rulesTable" class="table-wrap"></div>
+        </section>
+
+        <section id="budget" class="view">
+          <div class="section-toolbar">
+            <h3>예산 vs 실제</h3>
+            <button data-add="budgets" type="button">예산 추가</button>
+          </div>
+          <div class="dashboard-grid">
+            <section class="panel span-2">
+              <div class="panel-header">
+                <h3>카테고리별 예산 편차</h3>
+              </div>
+              <div id="budgetVariance" class="stack-list"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-header">
+                <h3>예산 상태</h3>
+              </div>
+              <div id="budgetStatus" class="summary-list"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-header">
+                <h3>예산 알림</h3>
+              </div>
+              <ul id="budgetAlerts" class="budget-alerts"></ul>
+            </section>
+            <section class="panel span-2">
+              <div class="panel-header">
+                <h3>목표 진행률</h3>
+              </div>
+              <div id="goalProgress" class="goal-progress"></div>
+            </section>
+          </div>
+          <div class="section-toolbar">
+            <h3>목표 관리</h3>
+            <button data-add="goals" type="button">목표 추가</button>
+          </div>
+          <div id="goalsTable" class="table-wrap"></div>
+          <div id="budgetTable" class="table-wrap"></div>
+        </section>
+
+        <section id="monthlyReport" class="view">
+          <div class="section-toolbar">
+            <h3>월간 리포트</h3>
+            <button id="printReport" type="button">인쇄/저장</button>
+          </div>
+          <div id="reportContent" class="report-page"></div>
+        </section>
+
+        <section id="review" class="view">
+          <div class="dashboard-grid">
+            <section class="panel span-2">
+              <div class="panel-header">
+                <h3>재무 건강도</h3>
+                <span id="healthScore" class="score-badge"></span>
+              </div>
+              <div id="reviewBars" class="review-bars"></div>
+            </section>
+            <section class="panel">
+              <div class="panel-header">
+                <h3>체크 포인트</h3>
+              </div>
+              <div id="checkpoints" class="checkpoint-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="opsChat" class="view">
+          <div class="chat-layout">
+            <section class="panel chat-panel">
+              <div class="panel-header">
+                <h3>운영 채팅</h3>
+                <button id="clearChat" class="secondary-action" type="button">대화 비우기</button>
+              </div>
+              <div id="chatMessages" class="chat-messages" aria-live="polite"></div>
+              <form id="chatForm" class="chat-form">
+                <textarea id="chatInput" rows="3" placeholder="예: 이번 달 카드 내역을 업로드용 Excel로 정리하려고 해. 어떤 파일을 준비하면 좋을까?"></textarea>
+                <button type="submit">보내기</button>
+              </form>
+            </section>
+
+            <aside class="panel chat-helper">
+              <h3>빠른 운영 질문</h3>
+              <div class="quick-prompts">
+                <button data-prompt="이번 달 은행/카드 거래내역을 앱 업로드용 Excel로 정리하고 싶어. 필요한 파일과 정리 기준을 알려줘." type="button">월말 정리 준비</button>
+                <button data-prompt="분류가 애매한 지출 항목을 정리할 때 어떤 기준으로 고정지출/변동지출/연간지출/저축을 나누면 좋을까?" type="button">분류 기준 확인</button>
+                <button data-prompt="현재 대시보드를 기준으로 다음 달에 점검해야 할 액션을 정리해줘." type="button">다음 달 액션</button>
+                <button data-prompt="Codex에게 거래내역 파일을 맡길 때 사용할 요청 문구를 만들어줘." type="button">Codex 요청문 만들기</button>
+              </div>
+
+              <div class="ops-workflows">
+                <h3>?? ???</h3>
+                <button id="generateCodexPrompt" type="button">Codex ?? ??? ??</button>
+                <button id="generateMonthlyMemo" type="button">?? ?? ?? ??</button>
+                <button id="generateNextActions" type="button">?? ? ?? ??</button>
+                <button id="generateClassificationReview" type="button">?? ?? ?? ??</button>
+                <button id="copyOpsOutput" class="secondary-action" type="button">?? ??</button>
+              </div>
+              <div class="ops-output">
+                <strong>?? ??</strong>
+                <textarea id="opsOutput" rows="13" placeholder="?? ??? ??? ??? ??? ??? ?????."></textarea>
+              </div>
+              <div class="chat-note">
+                <strong>현재 버전 안내</strong>
+                <p>이 채팅창은 로컬 운영 메모와 안내용입니다. 실제 AI 분석은 이 대화창에서 파일을 올려 Codex에게 요청하고, 결과 Excel을 앱에 업로드하는 방식으로 운영하면 됩니다.</p>
+              </div>
+            </aside>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <template id="emptyStateTemplate">
+      <div class="empty-state">아직 항목이 없습니다.</div>
+    </template>
+
+    <div id="importPreviewModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="importPreviewTitle">
+      <div class="modal-card import-preview-card">
+        <div class="panel-header">
+          <h3 id="importPreviewTitle">업로드 미리보기</h3>
+          <button id="cancelImportPreview" class="secondary-action" type="button">닫기</button>
+        </div>
+        <div id="importPreviewBody" class="import-preview-body"></div>
+        <div class="modal-actions">
+          <button id="confirmImportPreview" type="button">적용하기</button>
+          <button id="cancelImportPreviewBottom" class="secondary-action" type="button">취소</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

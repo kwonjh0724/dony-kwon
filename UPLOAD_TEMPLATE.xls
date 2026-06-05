@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:o="urn:schemas-microsoft-com:office:office"
+  xmlns:x="urn:schemas-microsoft-com:office:excel"
+  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:html="http://www.w3.org/TR/REC-html40">
+  <Styles>
+    <Style ss:ID="Header">
+      <Font ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#24745A" ss:Pattern="Solid"/>
+    </Style>
+    <Style ss:ID="Number">
+      <NumberFormat ss:Format="0"/>
+    </Style>
+  </Styles>
+
+  <Worksheet ss:Name="기본정보" ss:DataTable="">
+    <Table>
+      <Row>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">항목</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">값</Data></Cell>
+      </Row>
+      <Row>
+        <Cell><Data ss:Type="String">기준 월</Data></Cell>
+        <Cell><Data ss:Type="String">2026-05</Data></Cell>
+      </Row>
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="통장관리" ss:DataTable="accounts">
+    <Table>
+      <Row>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">ID</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">소유자</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">통장역할</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">이름</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">잔액</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">비고</Data></Cell>
+      </Row>
+      <Row>
+        <Cell><Data ss:Type="String"></Data></Cell>
+        <Cell><Data ss:Type="String">공동</Data></Cell>
+        <Cell><Data ss:Type="String">생활비통장</Data></Cell>
+        <Cell><Data ss:Type="String">예시 생활비 통장</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">0</Data></Cell>
+        <Cell><Data ss:Type="String"></Data></Cell>
+      </Row>
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="수입" ss:DataTable="income">
+    <Table>
+      <Row>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">ID</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">소유자</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">이름</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">금액</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">비고</Data></Cell>
+      </Row>
+      <Row>
+        <Cell><Data ss:Type="String"></Data></Cell>
+        <Cell><Data ss:Type="String">남편</Data></Cell>
+        <Cell><Data ss:Type="String">예시 급여</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">0</Data></Cell>
+        <Cell><Data ss:Type="String">월 기준</Data></Cell>
+      </Row>
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="지출저축" ss:DataTable="expenses">
+    <Table>
+      <Row>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">ID</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">유형</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">이름</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">금액</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">결제일</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">통장</Data></Cell>
+      </Row>
+      <Row>
+        <Cell><Data ss:Type="String"></Data></Cell>
+        <Cell><Data ss:Type="String">고정지출</Data></Cell>
+        <Cell><Data ss:Type="String">예시 보험료</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">0</Data></Cell>
+        <Cell><Data ss:Type="String">매월 5일</Data></Cell>
+        <Cell><Data ss:Type="String">급여통장</Data></Cell>
+      </Row>
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="자산" ss:DataTable="assets">
+    <Table>
+      <Row>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">ID</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">유형</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">소유자</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">이름</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">금액</Data></Cell>
+      </Row>
+      <Row>
+        <Cell><Data ss:Type="String"></Data></Cell>
+        <Cell><Data ss:Type="String">예비자금</Data></Cell>
+        <Cell><Data ss:Type="String">공동</Data></Cell>
+        <Cell><Data ss:Type="String">예시 예금</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">0</Data></Cell>
+      </Row>
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="부채" ss:DataTable="liabilities">
+    <Table>
+      <Row>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">ID</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">유형</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">소유자</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">이름</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">금액</Data></Cell>
+      </Row>
+      <Row>
+        <Cell><Data ss:Type="String"></Data></Cell>
+        <Cell><Data ss:Type="String">대출상환</Data></Cell>
+        <Cell><Data ss:Type="String">공동</Data></Cell>
+        <Cell><Data ss:Type="String">예시 주택담보대출</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">0</Data></Cell>
+      </Row>
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="연간지출" ss:DataTable="annual">
+    <Table>
+      <Row>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">ID</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">분류</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">이름</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">연간금액</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">나눌개월</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">통장</Data></Cell>
+      </Row>
+      <Row>
+        <Cell><Data ss:Type="String"></Data></Cell>
+        <Cell><Data ss:Type="String">교육</Data></Cell>
+        <Cell><Data ss:Type="String">예시 연간 교육비</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">0</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">12</Data></Cell>
+        <Cell><Data ss:Type="String">연간지출통장</Data></Cell>
+      </Row>
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="월별기록" ss:DataTable="monthlyHistory">
+    <Table>
+      <Row>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">ID</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">월</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">수익</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">지출</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">저축</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">순자산</Data></Cell>
+      </Row>
+      <Row>
+        <Cell><Data ss:Type="String"></Data></Cell>
+        <Cell><Data ss:Type="String">2026-05</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">0</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">0</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">0</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">0</Data></Cell>
+      </Row>
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="예산" ss:DataTable="budgets">
+    <Table>
+      <Row>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">ID</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">카테고리</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">예산금액</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">비고</Data></Cell>
+      </Row>
+      <Row>
+        <Cell><Data ss:Type="String"></Data></Cell>
+        <Cell><Data ss:Type="String">변동지출</Data></Cell>
+        <Cell ss:StyleID="Number"><Data ss:Type="Number">0</Data></Cell>
+        <Cell><Data ss:Type="String">예시 월 예산</Data></Cell>
+      </Row>
+    </Table>
+  </Worksheet>
+
+  <Worksheet ss:Name="분류규칙" ss:DataTable="categoryRules">
+    <Table>
+      <Row>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">ID</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">키워드</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">유형</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">소유자</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">통장</Data></Cell>
+        <Cell ss:StyleID="Header"><Data ss:Type="String">비고</Data></Cell>
+      </Row>
+      <Row>
+        <Cell><Data ss:Type="String"></Data></Cell>
+        <Cell><Data ss:Type="String">온라인몰</Data></Cell>
+        <Cell><Data ss:Type="String">변동지출</Data></Cell>
+        <Cell><Data ss:Type="String">공동</Data></Cell>
+        <Cell><Data ss:Type="String">생활비통장</Data></Cell>
+        <Cell><Data ss:Type="String">생활비성 소비</Data></Cell>
+      </Row>
+    </Table>
+  </Worksheet>
+</Workbook>

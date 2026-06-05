@@ -1,0 +1,19 @@
+# Local/private data
+data/
+*.xlsx
+*.xlsm
+*.csv
+4-account-finance-*.json
+household_asset_budget*.json
+*.bak
+!UPLOAD_TEMPLATE.xls
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Generated/build output
+dist/
+build/
+node_modules/

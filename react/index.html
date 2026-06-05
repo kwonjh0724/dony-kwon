@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>4통장 재무 점검 React</title>
+    <link rel="stylesheet" href="../styles.css" />
+    <style>
+      body { margin: 0; }
+      .react-app { min-height: 100vh; }
+      .react-main { padding: 24px; }
+      .react-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+      .react-nav button { border: 1px solid var(--line); background: #fff; color: #1f2d3d; }
+      .react-nav button.active { color: #fff; background: linear-gradient(135deg, #15a37b, #3687d9); border-color: transparent; }
+      .react-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+      .span-4 { grid-column: span 4; }
+      .span-6 { grid-column: span 6; }
+      .span-8 { grid-column: span 8; }
+      .span-12 { grid-column: 1 / -1; }
+      .react-kpi { min-height: 130px; }
+      .react-kpi.income::before { background: var(--gold); }
+      .react-kpi.expense::before { background: var(--blue); }
+      .react-kpi.asset::before { background: var(--violet); }
+      .react-kpi.risk::before { background: var(--red); }
+      .react-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 16px; }
+      .react-toolbar label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 800; }
+      .react-table { max-height: 560px; overflow: auto; }
+      .react-table table { min-width: 980px; }
+      .mini-bars { display: grid; gap: 12px; margin-top: 12px; }
+      .mini-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+      .mini-track { height: 12px; border-radius: 999px; background: #e8f0ee; overflow: hidden; }
+      .mini-fill { height: 100%; border-radius: inherit; min-width: 2px; }
+      .react-card-list { display: grid; gap: 10px; margin-top: 12px; }
+      .react-card-list article { padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fbfefd; }
+      .react-card-list strong { display: block; }
+      .react-card-list span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+      .react-note { color: var(--muted); line-height: 1.55; }
+      .ops-textarea { width: 100%; min-height: 340px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font: inherit; line-height: 1.45; }
+      @media (max-width: 1100px) { .span-4, .span-6, .span-8 { grid-column: span 6; } }
+      @media (max-width: 720px) { .react-main { padding: 16px; } .span-4, .span-6, .span-8 { grid-column: 1 / -1; } .mini-row { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script type="text/babel">
+      const { useEffect, useMemo, useState } = React;
+      const STORAGE_KEY = "four-account-finance-v4";
+      const BACKUP_KEY = `${STORAGE_KEY}-backup-latest`;
+      const LISTS = ["accounts", "income", "expenses", "assets", "liabilities", "annual", "monthlyHistory", "transactions", "budgets", "goals", "categoryRules"];
+      const incomeColors = ["#f2b84b", "#ef9a3d", "#e8643f", "#d95757"];
+      const expenseColors = ["#15a37b", "#16a7b5", "#3687d9", "#2d6fb8"];
+      const neutralColors = ["#7b6fd6", "#8a99a8", "#b8a5d9"];
+
+      const emptyState = {
+        reviewMonth: "2026-05",
+        accounts: [], income: [], expenses: [], assets: [], liabilities: [],
+        annual: [], monthlyHistory: [], transactions: [], budgets: [], goals: [], categoryRules: [],
+        importedSources: [], importHistory: []
+      };
+
+      const won = (value) => new Intl.NumberFormat("ko-KR", { style: "currency", currency: "KRW", maximumFractionDigits: 0 }).format(Number(value) || 0);
+      const shortWon = (value) => `${Math.round((Number(value) || 0) / 10000).toLocaleString("ko-KR")}만`;
+      const pct = (value) => `${Math.round((Number(value) || 0) * 100)}%`;
+      const sum = (rows, key) => (rows || []).reduce((total, row) => total + (Number(row[key]) || 0), 0);
+      const unique = (values) => [...new Set((values || []).filter(Boolean))];
+      const group = (rows, key, valueKey = "amount", abs = false) => {
+        const map = new Map();
+        for (const row of rows || []) {
+          const label = row[key] || "미분류";
+          const value = abs ? Math.abs(Number(row[valueKey]) || 0) : Number(row[valueKey]) || 0;
+          map.set(label, (map.get(label) || 0) + value);
+        }
+        return [...map.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+      };
+
+      function normalizeState(input = {}) {
+        const next = { ...emptyState, ...input };
+        for (const list of LISTS) next[list] = Array.isArray(next[list]) ? next[list] : [];
+        next.importedSources = Array.isArray(next.importedSources) ? next.importedSources : [];
+        next.importHistory = Array.isArray(next.importHistory) ? next.importHistory : [];
+        return next;
+      }
+
+      function applyPendingImports(base) {
+        let next = normalizeState(base);
+        const imports = window.MKWW_PENDING_IMPORTS || [];
+        let changed = false;
+        for (const imported of imports) {
+          const meta = imported.meta || {};
+          const source = meta.source;
+          if (!source) continue;
+          const hasTransactions = (next.transactions || []).some((row) => row.source === source);
+          if ((next.importedSources || []).includes(source) && hasTransactions) continue;
+          for (const list of LISTS) {
+            const incoming = Array.isArray(imported[list]) ? imported[list] : [];
+            if (!incoming.length) continue;
+            next[list] = [...(next[list] || []).filter((row) => row.source !== source), ...incoming];
+          }
+          next.reviewMonth = meta.reviewMonth || next.reviewMonth;
+          next.importedSources = unique([...(next.importedSources || []), source]);
+          next.lastImport = meta;
+          changed = true;
+        }
+        if (changed) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+      }
+
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          return applyPendingImports(saved ? JSON.parse(saved) : emptyState);
+        } catch {
+          return applyPendingImports(emptyState);
+        }
+      }
+
+      function App() {
+        const [state, setState] = useState(loadState);
+        const [tab, setTab] = useState("dashboard");
+        const [filters, setFilters] = useState({ owner: "all", month: state.reviewMonth || "all", category: "all", search: "" });
+
+        useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(state)), [state]);
+
+        const owners = useMemo(() => unique(["공동", "남편", "와이프", ...LISTS.flatMap((list) => (state[list] || []).map((row) => row.owner))]), [state]);
+        const months = useMemo(() => unique([state.reviewMonth, ...(state.transactions || []).map((row) => row.month), ...(state.monthlyHistory || []).map((row) => row.month)]).sort().reverse(), [state]);
+        const categories = useMemo(() => unique([...(state.transactions || []).map((row) => row.category), ...(state.expenses || []).map((row) => row.type), ...(state.budgets || []).map((row) => row.category)]).sort(), [state]);
+        const view = useMemo(() => filterState(state, filters), [state, filters]);
+        const facts = useMemo(() => getFacts(view, state.reviewMonth), [view, state.reviewMonth]);
+
+        const saveJson = () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" });
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(blob);
+          link.download = `4-account-react-${state.reviewMonth || "backup"}.json`;
+          link.click();
+          URL.revokeObjectURL(link.href);
+        };
+
+        const resetFilters = () => setFilters({ owner: "all", month: state.reviewMonth || "all", category: "all", search: "" });
+        const updateList = (list, rows) => setState((prev) => ({ ...prev, [list]: rows }));
+
+        return (
+          <div className="app-shell react-app">
+            <aside className="sidebar">
+              <div className="brand">
+                <div className="brand-mark">4</div>
+                <div><h1>4통장 React</h1><p>동적 운영 화면</p></div>
+              </div>
+              <nav className="nav-tabs">
+                {[
+                  ["dashboard", "대시보드"], ["transactions", "거래 분석"], ["budget", "예산·목표"],
+                  ["assets", "자산"], ["data", "데이터"], ["edit", "편집"]
+                ].map(([id, label]) => <button key={id} className={`nav-tab ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>{label}</button>)}
+              </nav>
+              <div className="sidebar-panel">
+                <span className="label">기준 월</span>
+                <input type="month" value={state.reviewMonth || ""} onChange={(e) => setState({ ...state, reviewMonth: e.target.value })} />
+                <button className="secondary-action" onClick={() => location.href = "../index.html"}>기존 앱으로</button>
+              </div>
+            </aside>
+            <main className="main-content react-main">
+              <header className="topbar">
+                <div><p className="eyebrow">React 전환 단계</p><h2>{pageTitle(tab)}</h2></div>
+                <div className="topbar-actions">
+                  <button onClick={saveJson}>JSON 백업</button>
+                  <button className="secondary-action" onClick={resetFilters}>필터 초기화</button>
+                </div>
+              </header>
+
+              <FilterBar filters={filters} setFilters={setFilters} owners={owners} months={months} categories={categories} />
+
+              {tab === "dashboard" && <Dashboard facts={facts} view={view} />}
+              {tab === "transactions" && <Transactions rows={view.transactions} categories={categories} />}
+              {tab === "budget" && <BudgetGoals state={state} view={view} updateList={updateList} />}
+              {tab === "assets" && <Assets view={view} />}
+              {tab === "ops" && <Ops facts={facts} view={view} state={state} />}
+              {tab === "data" && <DataOps state={state} />}
+              {tab === "edit" && <EditTables state={state} updateList={updateList} />}
+            </main>
+          </div>
+        );
+      }
+
+      function filterState(state, filters) {
+        const ownerOk = (row) => filters.owner === "all" || (row.owner || "공동") === filters.owner;
+        const monthOk = (row) => filters.month === "all" || row.month === filters.month;
+        const categoryOk = (row) => filters.category === "all" || row.category === filters.category || row.type === filters.category;
+        const search = filters.search.trim().toLowerCase();
+        const searchOk = (row) => !search || [row.description, row.name, row.memo, row.method, row.category, row.type].join(" ").toLowerCase().includes(search);
+        return {
+          ...state,
+          accounts: state.accounts.filter(ownerOk),
+          income: state.income.filter(ownerOk),
+          expenses: state.expenses.filter((row) => ownerOk(row) && categoryOk(row)),
+          assets: state.assets.filter(ownerOk),
+          liabilities: state.liabilities.filter(ownerOk),
+          monthlyHistory: aggregateHistory(state.monthlyHistory.filter(ownerOk)),
+          transactions: state.transactions.filter((row) => ownerOk(row) && monthOk(row) && categoryOk(row) && searchOk(row)),
+          goals: state.goals.filter(ownerOk),
+          budgets: state.budgets
+        };
+      }
+
+      function aggregateHistory(rows) {
+        const map = new Map();
+        for (const row of rows || []) {
+          const current = map.get(row.month) || { month: row.month, income: 0, expense: 0, saving: 0, netWorth: 0 };
+          current.income += Number(row.income) || 0;
+          current.expense += Number(row.expense) || 0;
+          current.saving += Number(row.saving) || 0;
+          current.netWorth += Number(row.netWorth) || 0;
+          map.set(row.month, current);
+        }
+        return [...map.values()].sort((a, b) => a.month.localeCompare(b.month));
+      }
+
+      function getFacts(view, reviewMonth) {
+        const history = view.monthlyHistory || [];
+        const current = history[history.length - 1];
+        const income = current?.income || sum(view.income, "amount");
+        const txExpense = sum((view.transactions || []).filter((row) => row.kind === "지출").map((row) => ({ amount: Math.abs(Number(row.amount) || 0) })), "amount");
+        const expense = current?.expense || txExpense || sum(view.expenses, "amount");
+        const saving = current?.saving || 0;
+        const assets = sum(view.assets, "amount") + sum(view.accounts, "balance");
+        const liabilities = sum(view.liabilities, "amount");
+        const netWorth = current?.netWorth || assets - liabilities;
+        return { income, expense, saving, assets, liabilities, netWorth, gap: income - expense, savingRate: income ? saving / income : 0, expenseRate: income ? expense / income : 0, history };
+      }
+
+      function pageTitle(tab) {
+        return ({ dashboard: "대시보드", transactions: "거래 분석", budget: "예산·목표", assets: "자산", data: "데이터 상태", edit: "기초 데이터 편집" })[tab] || "대시보드";
+      }
+
+      function FilterBar({ filters, setFilters, owners, months, categories }) {
+        return (
+          <section className="slicer-panel">
+            <label>소유자<select value={filters.owner} onChange={(e) => setFilters({ ...filters, owner: e.target.value })}><option value="all">전체</option>{owners.map((v) => <option key={v}>{v}</option>)}</select></label>
+            <label>월<select value={filters.month} onChange={(e) => setFilters({ ...filters, month: e.target.value })}><option value="all">전체</option>{months.map((v) => <option key={v}>{v}</option>)}</select></label>
+            <label>카테고리<select value={filters.category} onChange={(e) => setFilters({ ...filters, category: e.target.value })}><option value="all">전체</option>{categories.map((v) => <option key={v}>{v}</option>)}</select></label>
+            <label>검색<input value={filters.search} onChange={(e) => setFilters({ ...filters, search: e.target.value })} placeholder="내용, 카드, 메모" /></label>
+          </section>
+        );
+      }
+
+      function Dashboard({ facts, view }) {
+        const expenseGroups = group(view.transactions.filter((row) => row.kind === "지출").map((row) => ({ ...row, absAmount: Math.abs(Number(row.amount) || 0) })), "category", "absAmount").slice(0, 8);
+        const assetGroups = group(view.assets, "type", "amount").slice(0, 8);
+        return (
+          <>
+            <section className="dashboard-hero">
+              <div><p className="eyebrow">재무 상태</p><h3>{facts.gap >= 0 ? `월 잉여 ${won(facts.gap)} 운영 가능` : `월 현금흐름 ${won(Math.abs(facts.gap))} 부족`}</h3><p>수입, 지출, 저축률, 순자산을 현재 필터 기준으로 즉시 재계산합니다.</p></div>
+              <div className="signal-grid">
+                <Signal label="저축률" value={pct(facts.savingRate)} tone={facts.savingRate >= .2 ? "good" : "warn"} />
+                <Signal label="지출률" value={pct(facts.expenseRate)} tone={facts.expenseRate <= .8 ? "good" : "risk"} />
+                <Signal label="자산" value={shortWon(facts.assets)} tone="good" />
+                <Signal label="부채" value={shortWon(facts.liabilities)} tone={facts.liabilities ? "warn" : "good"} />
+              </div>
+            </section>
+            <section className="metric-grid">
+              <Kpi tone="income" label="월 수입" value={won(facts.income)} note="따뜻한 색: 수입/저축" />
+              <Kpi tone="expense" label="월 지출" value={won(facts.expense)} note="시원한 색: 지출" />
+              <Kpi tone="income" label="월 저축" value={won(facts.saving)} note={`저축률 ${pct(facts.savingRate)}`} />
+              <Kpi tone="asset" label="순자산" value={won(facts.netWorth)} note={`자산 ${won(facts.assets)}`} />
+              <Kpi tone={facts.gap >= 0 ? "income" : "risk"} label="월 잉여" value={won(facts.gap)} note="수입 - 지출" />
+              <Kpi tone="asset" label="거래 건수" value={`${view.transactions.length.toLocaleString("ko-KR")}건`} note="현재 필터 기준" />
+            </section>
+            <section className="react-grid">
+              <Panel span="span-8" title="수입·지출·저축 추이"><Line rows={facts.history} /></Panel>
+              <Panel span="span-4" title="지출 TOP">{<Bars rows={expenseGroups} colors={expenseColors} />}</Panel>
+              <Panel span="span-6" title="자산 구성">{<Bars rows={assetGroups} colors={neutralColors} />}</Panel>
+              <Panel span="span-6" title="운영 제안">{<ActionList facts={facts} expenseGroups={expenseGroups} />}</Panel>
+            </section>
+          </>
+        );
+      }
+
+      function Signal({ label, value, tone }) {
+        return <div className={`signal-card ${tone}`}><span>{label}</span><strong>{value}</strong></div>;
+      }
+      function Kpi({ label, value, note, tone }) {
+        return <article className={`metric-card react-kpi ${tone}`}><div className="metric-label">{label}</div><div className="metric-value">{value}</div><div className="metric-note">{note}</div></article>;
+      }
+      function Panel({ title, children, span = "span-4" }) {
+        return <section className={`panel ${span}`}><div className="panel-header"><h3>{title}</h3></div>{children}</section>;
+      }
+
+      function Bars({ rows, colors }) {
+        const max = Math.max(...rows.map((row) => row.value), 1);
+        return <div className="mini-bars">{rows.length ? rows.map((row, i) => <div className="mini-row" key={row.label}><strong>{row.label}</strong><div className="mini-track"><div className="mini-fill" style={{ width: `${Math.max(row.value / max * 100, 2)}%`, background: colors[i % colors.length] }} /></div><span>{shortWon(row.value)}</span></div>) : <div className="empty-state">표시할 데이터가 없습니다.</div>}</div>;
+      }
+
+      function Line({ rows }) {
+        const sorted = (rows || []).slice(-12);
+        if (sorted.length < 2) return <div className="empty-state">2개월 이상의 기록이 필요합니다.</div>;
+        const width = 760, height = 260, left = 54, bottom = 42, top = 20, right = 18;
+        const values = sorted.flatMap((r) => [r.income, r.expense, r.saving]);
+        const max = Math.max(...values, 1);
+        const x = (i) => left + (i / Math.max(sorted.length - 1, 1)) * (width - left - right);
+        const y = (v) => top + ((max - (Number(v) || 0)) / max) * (height - top - bottom);
+        const path = (key) => sorted.map((r, i) => `${x(i)},${y(r[key])}`).join(" ");
+        return <div className="line-chart"><svg className="line-svg" viewBox={`0 0 ${width} ${height}`}><polyline points={path("income")} fill="none" stroke={incomeColors[0]} strokeWidth="3" /><polyline points={path("expense")} fill="none" stroke={expenseColors[2]} strokeWidth="3" /><polyline points={path("saving")} fill="none" stroke={incomeColors[2]} strokeWidth="3" />{sorted.map((r, i) => <text key={r.month} x={x(i)} y={height - 14} textAnchor="middle" fontSize="12" fill="#65716d">{String(r.month).slice(2)}</text>)}</svg><div className="chart-legend"><span><i style={{background: incomeColors[0]}} />수입</span><span><i style={{background: expenseColors[2]}} />지출</span><span><i style={{background: incomeColors[2]}} />저축</span></div></div>;
+      }
+
+      function ActionList({ facts, expenseGroups }) {
+        const top = expenseGroups[0];
+        const items = [
+          facts.gap >= 0 ? `이번 달 잉여금 ${won(facts.gap)}의 배분 목적을 정하세요.` : `현금흐름 부족분 ${won(Math.abs(facts.gap))}을 줄일 조정 항목이 필요합니다.`,
+          top ? `가장 큰 지출 카테고리는 ${top.label}, 금액은 ${won(top.value)}입니다.` : "지출 거래가 아직 없습니다.",
+          facts.savingRate < .2 ? "저축률이 20% 미만입니다. 자동저축 우선 배분을 권장합니다." : "저축률은 안정권에 가깝습니다."
+        ];
+        return <ul className="action-list">{items.map((item) => <li key={item}>{item}</li>)}</ul>;
+      }
+
+      function Transactions({ rows }) {
+        const summary = getTxSummary(rows);
+        const rank = group(rows.filter((r) => r.kind === "지출").map((r) => ({ ...r, absAmount: Math.abs(Number(r.amount) || 0) })), "category", "absAmount").slice(0, 8);
+        return <section className="react-grid"><Panel span="span-12" title="거래 요약"><div className="transaction-summary"><Summary label="거래" value={`${rows.length.toLocaleString("ko-KR")}건`} /><Summary label="수입" value={won(summary.income)} /><Summary label="지출" value={won(summary.expense)} /><Summary label="이체" value={won(summary.transfer)} /></div></Panel><Panel span="span-4" title="카테고리별 지출"><Bars rows={rank} colors={expenseColors} /></Panel><Panel span="span-8" title="거래 원장"><TxTable rows={rows.slice(0, 300)} /></Panel></section>;
+      }
+      function getTxSummary(rows) {
+        return rows.reduce((acc, row) => { const amount = Number(row.amount) || 0; if (row.kind === "수입") acc.income += Math.abs(amount); else if (row.kind === "지출") acc.expense += Math.abs(amount); else acc.transfer += amount; return acc; }, { income: 0, expense: 0, transfer: 0 });
+      }
+      function Summary({ label, value }) { return <article><span>{label}</span><strong>{value}</strong></article>; }
+      function TxTable({ rows }) {
+        return <div className="table-wrap react-table"><table><thead><tr><th>날짜</th><th>타입</th><th>카테고리</th><th>내용</th><th>금액</th><th>수단</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id}><td>{r.date}</td><td>{r.kind}</td><td>{r.category}<small>{r.subcategory}</small></td><td>{r.description}</td><td className={Number(r.amount) < 0 ? "cool-money" : "warm-money"}>{won(Math.abs(Number(r.amount) || 0))}</td><td>{r.method}</td></tr>)}</tbody></table></div>;
+      }
+
+      function BudgetGoals({ state, view, updateList }) {
+        const actual = group(view.transactions.filter((r) => r.kind === "지출").map((r) => ({ ...r, absAmount: Math.abs(Number(r.amount) || 0) })), "category", "absAmount");
+        const actualMap = new Map(actual.map((r) => [r.label, r.value]));
+        const rows = state.budgets.map((b) => ({ ...b, spent: actualMap.get(b.category) || 0, ratio: (actualMap.get(b.category) || 0) / Math.max(Number(b.budgetAmount) || 1, 1) }));
+        const goals = view.goals || [];
+        return <section className="react-grid"><Panel span="span-8" title="예산 사용률"><BudgetBars rows={rows} /></Panel><Panel span="span-4" title="예산 알림"><BudgetAlerts rows={rows} /></Panel><Panel span="span-12" title="목표 진행률"><GoalCards goals={goals} /></Panel><Panel span="span-12" title="예산 편집"><Editable rows={state.budgets} fields={["category", "budgetAmount", "note"]} onChange={(rows) => updateList("budgets", rows)} /></Panel><Panel span="span-12" title="목표 편집"><Editable rows={state.goals} fields={["owner", "name", "type", "targetAmount", "currentAmount", "deadline", "monthlyContribution", "note"]} onChange={(rows) => updateList("goals", rows)} /></Panel></section>;
+      }
+      function BudgetBars({ rows }) {
+        return <div className="mini-bars">{rows.map((r, i) => <div className="mini-row" key={r.id || r.category}><strong>{r.category}</strong><div className="mini-track"><div className="mini-fill" style={{ width: `${Math.min(Math.max(r.ratio * 100, 2), 140)}%`, background: r.ratio > 1 ? "#d95757" : expenseColors[i % expenseColors.length] }} /></div><span>{won(r.spent)} / {won(r.budgetAmount)}</span></div>)}</div>;
+      }
+      function BudgetAlerts({ rows }) {
+        const alerts = rows.filter((r) => r.ratio >= .85).map((r) => r.ratio > 1 ? `${r.category} 예산을 ${won(r.spent - r.budgetAmount)} 초과했습니다.` : `${r.category} 예산 소진률이 ${pct(r.ratio)}입니다.`);
+        return <ul className="budget-alerts">{(alerts.length ? alerts : ["현재 예산 흐름은 안정적입니다."]).map((a) => <li key={a} className={a.includes("초과") ? "risk" : "warn"}>{a}</li>)}</ul>;
+      }
+      function GoalCards({ goals }) {
+        return <div className="goal-progress">{goals.length ? goals.map((g) => { const progress = (Number(g.currentAmount) || 0) / Math.max(Number(g.targetAmount) || 1, 1); return <div className="goal-card" key={g.id}><div className="row-meta"><strong>{g.name}</strong><span>{pct(progress)}</span></div><div className="bar-track"><div className="bar-fill" style={{ width: `${Math.min(progress * 100, 100)}%`, background: progress >= 1 ? "#15a37b" : "#f2b84b" }} /></div><div className="goal-meta"><span>{won(g.currentAmount)} / {won(g.targetAmount)}</span><span>월적립 {won(g.monthlyContribution)}</span><span>목표일 {g.deadline}</span></div></div>; }) : <div className="empty-state">목표가 없습니다.</div>}</div>;
+      }
+
+      function Assets({ view }) {
+        return <section className="react-grid"><Panel span="span-6" title="자산 구성"><Bars rows={group(view.assets, "type", "amount")} colors={neutralColors} /></Panel><Panel span="span-6" title="부채 구성"><Bars rows={group(view.liabilities, "type", "amount")} colors={["#8a99a8", "#d95757"]} /></Panel><Panel span="span-12" title="자산 목록"><SimpleRows rows={[...view.assets, ...view.liabilities]} /></Panel></section>;
+      }
+      function SimpleRows({ rows }) { return <div className="react-card-list">{rows.map((r) => <article key={r.id}><strong>{r.name}</strong><span>{r.owner} · {r.type} · {won(r.amount)}</span></article>)}</div>; }
+
+
+      function Ops({ facts, view, state }) {
+        const top = group(view.transactions.filter((r) => r.kind === "??").map((r) => ({ ...r, absAmount: Math.abs(Number(r.amount) || 0) })), "category", "absAmount").slice(0, 5);
+        const prompt = [
+          "?? React ? ???? ???? ?? ? ???? ????.",
+          "",
+          `?? ?: ${state.reviewMonth}`,
+          `? ??: ${won(facts.income)}`,
+          `? ??: ${won(facts.expense)}`,
+          `? ??: ${won(facts.saving)}`,
+          `? ??: ${won(facts.gap)}`,
+          `???: ${won(facts.netWorth)}`,
+          "",
+          "?? TOP:",
+          ...top.map((row, index) => `${index + 1}. ${row.label}: ${won(row.value)}`),
+          "",
+          "??: ?? ?? ??, ?? ? ?? ??, ?? ? ??? ???."
+        ].join("\n");
+        const actions = [
+          facts.gap >= 0 ? `??? ${won(facts.gap)} ??? ???` : `??? ${won(Math.abs(facts.gap))} ?? ?? ??`,
+          top[0] ? `${top[0].label} ?? ?? ??` : "?? ??? ??? ??",
+          facts.savingRate < .2 ? "??? 20% ??? ?? ???? ???" : "?? ?? ?? ??"
+        ];
+        return <section className="react-grid"><Panel span="span-6" title="Codex ???"><textarea className="ops-textarea" value={prompt} readOnly /><button onClick={() => navigator.clipboard?.writeText(prompt)}>??? ??</button></Panel><Panel span="span-6" title="?? ??"><ul className="action-list">{actions.map((a) => <li key={a}>{a}</li>)}</ul></Panel></section>;
+      }
+
+      function DataOps({ state }) {
+        const counts = LISTS.map((list) => ({ label: list, value: (state[list] || []).length }));
+        return <section className="react-grid"><Panel span="span-6" title="데이터 수량"><Bars rows={counts} colors={neutralColors} /></Panel><Panel span="span-6" title="최근 반영"><div className="summary-list"><div className="summary-item"><span>출처 수</span><strong>{(state.importedSources || []).length}</strong></div><div className="summary-item"><span>최근 파일</span><strong>{state.lastImport?.sourceFile || state.lastImport?.source || "없음"}</strong></div><div className="summary-item"><span>기준 월</span><strong>{state.reviewMonth}</strong></div></div><p className="react-note">React 버전은 기존 앱과 같은 localStorage 데이터를 읽고 씁니다.</p></Panel></section>;
+      }
+
+      function EditTables({ state, updateList }) {
+        return <section className="react-grid"><Panel span="span-12" title="수입"><Editable rows={state.income} fields={["owner", "name", "amount", "note"]} onChange={(rows) => updateList("income", rows)} /></Panel><Panel span="span-12" title="지출 요약"><Editable rows={state.expenses} fields={["owner", "type", "name", "amount", "account"]} onChange={(rows) => updateList("expenses", rows)} /></Panel></section>;
+      }
+      function Editable({ rows, fields, onChange }) {
+        const update = (id, field, value) => onChange(rows.map((r) => r.id === id ? { ...r, [field]: ["amount", "budgetAmount", "targetAmount", "currentAmount", "monthlyContribution"].includes(field) ? Number(value) : value } : r));
+        const add = () => onChange([...rows, { id: crypto.randomUUID(), ...Object.fromEntries(fields.map((f) => [f, ["amount", "budgetAmount", "targetAmount", "currentAmount", "monthlyContribution"].includes(f) ? 0 : ""])) }]);
+        return <div><button onClick={add}>추가</button><div className="table-wrap react-table"><table><thead><tr>{fields.map((f) => <th key={f}>{f}</th>)}<th></th></tr></thead><tbody>{rows.map((r) => <tr key={r.id}>{fields.map((f) => <td key={f}><input value={r[f] ?? ""} onChange={(e) => update(r.id, f, e.target.value)} /></td>)}<td><button className="delete-row" onClick={() => onChange(rows.filter((row) => row.id !== r.id))}>×</button></td></tr>)}</tbody></table></div></div>;
+      }
+
+      ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+    </script>
+  </body>
+</html>
